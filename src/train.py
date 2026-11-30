@@ -1,0 +1,124 @@
+
+import torch
+import torch.nn as nn
+import matplotlib.pyplot as plt
+from pathlib import Path
+
+
+def treinar_modelo(
+    modelo,
+    treino_loader,
+    validacao_loader,
+    epocas=10,
+    taxa_aprendizado=0.01
+):
+    dispositivo = torch.device("cpu")
+
+    modelo = modelo.to(dispositivo)
+
+    criterio = nn.CrossEntropyLoss()
+
+    otimizador = torch.optim.SGD(
+        modelo.parameters(),
+        lr=taxa_aprendizado
+    )
+
+    historico_treino = []
+    historico_validacao = []
+
+    melhor_perda = float("inf")
+
+    Path("results").mkdir(exist_ok=True)
+
+    for epoca in range(epocas):
+        # Treinamento
+        modelo.train()
+
+        perda_total = 0.0
+
+        for imagens, rotulos in treino_loader:
+            imagens = imagens.to(dispositivo)
+            rotulos = rotulos.to(dispositivo)
+
+            otimizador.zero_grad()
+
+            saidas = modelo(imagens)
+
+            perda = criterio(saidas, rotulos)
+
+            perda.backward()
+
+            otimizador.step()
+
+            perda_total += perda.item() * imagens.size(0)
+
+        perda_treino = perda_total / len(
+            treino_loader.dataset
+        )
+
+        # Validação
+        modelo.eval()
+
+        perda_total_validacao = 0.0
+
+        with torch.no_grad():
+            for imagens, rotulos in validacao_loader:
+                imagens = imagens.to(dispositivo)
+                rotulos = rotulos.to(dispositivo)
+
+                saidas = modelo(imagens)
+
+                perda = criterio(saidas, rotulos)
+
+                perda_total_validacao += (
+                    perda.item() * imagens.size(0)
+                )
+
+        perda_validacao = (
+            perda_total_validacao /
+            len(validacao_loader.dataset)
+        )
+
+        historico_treino.append(perda_treino)
+        historico_validacao.append(perda_validacao)
+
+        print(
+            f"Epoca {epoca + 1}/{epocas} | "
+            f"Treino: {perda_treino:.4f} | "
+            f"Validacao: {perda_validacao:.4f}"
+        )
+
+        # Salvar melhor modelo
+        if perda_validacao < melhor_perda:
+            melhor_perda = perda_validacao
+
+            torch.save(
+                modelo.state_dict(),
+                "results/mlp_melhor.pth"
+            )
+
+    return historico_treino, historico_validacao
+
+
+def plotar_perdas(treino, validacao):
+    epocas = range(1, len(treino) + 1)
+
+    plt.figure(figsize=(8, 5))
+
+    plt.plot(epocas, treino, label="Treino")
+    plt.plot(epocas, validacao, label="Validacao")
+
+    plt.xlabel("Epoca")
+    plt.ylabel("Perda (Cross-Entropy)")
+    plt.title("Curvas de perda - MLP")
+
+    plt.legend()
+    plt.grid(True)
+
+    plt.savefig(
+        "results/perda_mlp.png",
+        dpi=150,
+        bbox_inches="tight"
+    )
+
+    plt.show()
