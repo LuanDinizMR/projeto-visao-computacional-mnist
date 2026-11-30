@@ -4,6 +4,7 @@ import torch
 
 from src.dataset import carregar_dados
 from src.model import MLP
+from src.cnn import CNN
 from src.train import treinar_modelo, plotar_perdas
 from src.evaluate import avaliar_modelo
 
@@ -14,70 +15,81 @@ def main():
     )
 
     parser.add_argument(
+        "--modelo",
+        choices=["mlp", "cnn"],
+        required=True,
+        help="Modelo a ser utilizado"
+    )
+
+    parser.add_argument(
         "--modo",
-        type=str,
         choices=["treinar", "avaliar"],
         required=True,
-        help="Escolha entre treinar ou avaliar o modelo"
+        help="Treinar ou avaliar o modelo"
     )
 
     parser.add_argument(
         "--epocas",
         type=int,
-        default=10,
-        help="Numero de epocas de treinamento"
+        default=10
     )
 
     parser.add_argument(
         "--lr",
         type=float,
-        default=0.01,
-        help="Taxa de aprendizado"
+        default=0.01
     )
 
     args = parser.parse_args()
 
-    print("=== Projeto MNIST ===")
+    print(f"=== Projeto MNIST - {args.modelo.upper()} ===")
 
     treino, validacao, teste = carregar_dados()
 
-    modelo = MLP(
-        hidden1=128,
-        hidden2=64
-    )
+    # Selecionar a arquitetura
+    if args.modelo == "mlp":
+        modelo = MLP(hidden1=128, hidden2=64)
+    else:
+        modelo = CNN()
 
     if args.modo == "treinar":
-        print("\n=== Treinamento da MLP ===")
-
+        # Treinar e salvar os pesos
         historico_treino, historico_validacao = treinar_modelo(
             modelo,
             treino,
             validacao,
             epocas=args.epocas,
-            taxa_aprendizado=args.lr
+            taxa_aprendizado=args.lr,
+            nome_modelo=args.modelo
         )
 
         plotar_perdas(
             historico_treino,
-            historico_validacao
+            historico_validacao,
+            nome_modelo=args.modelo
         )
 
-        print("\nTreinamento concluido")
+        print("\nTreinamento concluido!")
 
     elif args.modo == "avaliar":
-        print("\n=== Avaliacao da MLP ===")
+        # Carregar pesos treinados
+        caminho = f"results/{args.modelo}_melhor.pth"
 
         modelo.load_state_dict(
             torch.load(
-                "results/mlp_melhor.pth",
+                caminho,
                 map_location="cpu",
                 weights_only=True
             )
         )
 
-        print("Modelo carregado com sucesso")
+        print("Modelo carregado com sucesso!")
 
-        avaliar_modelo(modelo, teste)
+        avaliar_modelo(
+            modelo,
+            teste,
+            nome_modelo=args.modelo
+        )
 
 
 if __name__ == "__main__":

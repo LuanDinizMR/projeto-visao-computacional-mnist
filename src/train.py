@@ -10,7 +10,8 @@ def treinar_modelo(
     treino_loader,
     validacao_loader,
     epocas=10,
-    taxa_aprendizado=0.01
+    taxa_aprendizado=0.01,
+    nome_modelo="mlp"
 ):
     dispositivo = torch.device("cpu")
 
@@ -94,13 +95,13 @@ def treinar_modelo(
 
             torch.save(
                 modelo.state_dict(),
-                "results/mlp_melhor.pth"
+                f"results/{nome_modelo}_melhor.pth"
             )
 
     return historico_treino, historico_validacao
 
 
-def plotar_perdas(treino, validacao):
+def plotar_perdas(treino, validacao, nome_modelo="mlp"):
     epocas = range(1, len(treino) + 1)
 
     plt.figure(figsize=(8, 5))
@@ -110,13 +111,13 @@ def plotar_perdas(treino, validacao):
 
     plt.xlabel("Epoca")
     plt.ylabel("Perda (Cross-Entropy)")
-    plt.title("Curvas de perda - MLP")
+    plt.title(f"Curvas de perda - {nome_modelo.upper()}")
 
     plt.legend()
     plt.grid(True)
 
     plt.savefig(
-        "results/perda_mlp.png",
+        f"results/perda_{nome_modelo}.png",
         dpi=150,
         bbox_inches="tight"
     )

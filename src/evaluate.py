@@ -13,7 +13,7 @@ from sklearn.metrics import (
 )
 
 
-def avaliar_modelo(modelo, teste_loader):
+def avaliar_modelo(modelo, teste_loader, nome_modelo="mlp"):
     modelo.eval()
 
     verdadeiros = []
@@ -57,7 +57,7 @@ def avaliar_modelo(modelo, teste_loader):
     )
 
     np.savetxt(
-        "results/matriz_mlp.csv",
+        f"results/matriz_{nome_modelo}.csv",
         matriz,
         fmt="%d",
         delimiter=","
@@ -77,11 +77,11 @@ def avaliar_modelo(modelo, teste_loader):
         colorbar=False
     )
 
-    plt.title("Matriz de Confusao - MLP")
+    plt.title(f"Matriz de Confusao - {nome_modelo.upper()}")
     plt.tight_layout()
 
     plt.savefig(
-        "results/matriz_mlp.png",
+        f"results/matriz_{nome_modelo}.png",
         dpi=150
     )
 
