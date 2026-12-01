@@ -4,6 +4,7 @@ import torch.nn as nn
 import matplotlib.pyplot as plt
 from pathlib import Path
 
+import time
 
 def treinar_modelo(
     modelo,
@@ -30,7 +31,8 @@ def treinar_modelo(
     melhor_perda = float("inf")
 
     Path("results").mkdir(exist_ok=True)
-
+    #Timer para comparação de tempo
+    inicio = time.perf_counter()
     for epoca in range(epocas):
         # Treinamento
         modelo.train()
@@ -97,7 +99,17 @@ def treinar_modelo(
                 modelo.state_dict(),
                 f"results/{nome_modelo}_melhor.pth"
             )
+            
+    #Resultado do temporisador
+    tempo_total = time.perf_counter() - inicio
 
+    print(f"\nTempo total de treinamento: {tempo_total:.2f} segundos")
+    # Salva o tempo para a comparacao entre os modelos
+    with open(f"results/tempo_{nome_modelo}.txt", "w") as arquivo:
+        arquivo.write(f"Modelo: {nome_modelo.upper()}\n")
+        arquivo.write(f"Epocas: {epocas}\n")
+        arquivo.write(f"Tempo total: {tempo_total:.2f} segundos\n")
+        
     return historico_treino, historico_validacao
 
 
