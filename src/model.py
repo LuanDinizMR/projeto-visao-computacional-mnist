@@ -1,23 +1,24 @@
 
-import torch
 import torch.nn as nn
 
 
 class MLP(nn.Module):
-    def __init__(self, hidden1=128, hidden2=64):
+    def __init__(self, camadas_ocultas=(128, 64)):
         super().__init__()
 
-        self.rede = nn.Sequential(
-            nn.Flatten(),
+        camadas = [nn.Flatten()]
+        entrada = 784
 
-            nn.Linear(784, hidden1),
-            nn.ReLU(),
+        # Cria as camadas ocultas dinamicamente
+        for neuronios in camadas_ocultas:
+            camadas.append(nn.Linear(entrada, neuronios))
+            camadas.append(nn.ReLU())
+            entrada = neuronios
 
-            nn.Linear(hidden1, hidden2),
-            nn.ReLU(),
+        # Camada de saida com 10 classes
+        camadas.append(nn.Linear(entrada, 10))
 
-            nn.Linear(hidden2, 10)
-        )
+        self.rede = nn.Sequential(*camadas)
 
     def forward(self, x):
         return self.rede(x)

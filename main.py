@@ -48,7 +48,7 @@ def main():
 
     # Selecionar a arquitetura
     if args.modelo == "mlp":
-        modelo = MLP(hidden1=128, hidden2=64)
+        modelo = MLP(camadas_ocultas=(128, 64))
     else:
         modelo = CNN()
 
