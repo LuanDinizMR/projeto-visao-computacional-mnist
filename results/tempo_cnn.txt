@@ -1,0 +1,3 @@
+Modelo: CNN
+Epocas: 10
+Tempo total: 113.77 segundos

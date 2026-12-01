@@ -1,0 +1,3 @@
+Modelo: MLP
+Epocas: 10
+Tempo total: 79.91 segundos
