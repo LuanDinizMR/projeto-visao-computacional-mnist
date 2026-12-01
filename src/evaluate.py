@@ -44,7 +44,7 @@ def avaliar_modelo(modelo, teste_loader, nome_modelo="mlp"):
         average="macro", zero_division=0
     )
 
-    print("\n=== Resultados MLP ===")
+    print(f"\n=== Resultados {nome_modelo.upper()} ===")
     print(f"Acuracia: {acuracia:.4f}")
     print(f"Precisao macro: {precisao:.4f}")
     print(f"Revocacao macro: {revocacao:.4f}")
