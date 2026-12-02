@@ -1,0 +1,251 @@
+\documentclass[conference,10pt]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage{balance}
+\graphicspath{{figuras/}}
+\setlength{\textfloatsep}{7pt plus 1pt minus 2pt}
+\setlength{\floatsep}{7pt plus 1pt minus 2pt}
+\setlength{\intextsep}{7pt plus 1pt minus 2pt}
+
+\title{Reconhecimento de Dígitos Manuscritos com MLP e CNN:\\Uma Comparação Experimental no MNIST}
+\author{\IEEEauthorblockN{Luan Diniz Mazaro Rodovalho}
+\IEEEauthorblockA{Universidade Federal de Uberlândia (UFU)\\
+Faculdade de Computação -- Programa de Pós-Graduação em Ciência da Computação\\
+Uberlândia, Minas Gerais, Brasil}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este trabalho investiga o reconhecimento de dígitos manuscritos por duas arquiteturas de redes neurais: um perceptron multicamadas (MLP) e uma rede convolucional (CNN) inspirada na LeNet. Foram utilizados os 70.000 exemplos do MNIST, divididos em 48.000 imagens de treinamento, 12.000 de validação e 10.000 de teste. As redes foram implementadas em PyTorch, treinadas durante dez épocas com descida do gradiente estocástica e avaliadas por acurácia, precisão, revocação, F1 macro e matrizes de confusão. Também foram examinadas três configurações de camadas ocultas da MLP. No teste, a MLP obteve 95,90\% de acurácia, com 109.386 parâmetros e tempo de 79,91 s; a CNN alcançou 98,34\%, com 61.706 parâmetros e 113,77 s. Os resultados indicam vantagem de qualidade preditiva para a CNN, embora com maior tempo de execução neste ambiente de CPU. A discussão inclui erros recorrentes, critérios de escolha arquitetural e limitações da avaliação.
+\end{abstract}
+
+\begin{IEEEkeywords}
+visão computacional, MNIST, redes neurais, MLP, CNN, PyTorch.
+\end{IEEEkeywords}
+
+\section{Introdução}
+O reconhecimento automático de caracteres manuscritos é um problema clássico de visão computacional. Embora as imagens do MNIST sejam pequenas e relativamente padronizadas, a variabilidade da escrita produz diferenças de inclinação, espessura, fechamento de curvas e posição dos traços. Isso torna o conjunto apropriado para examinar como decisões arquiteturais afetam a classificação de imagens \cite{lecun1998}.
+
+Duas estratégias são comparadas. A primeira, baseada em uma rede totalmente conectada (\emph{multilayer perceptron}, MLP), recebe os pixels convertidos em vetor. A segunda, uma rede neural convolucional (\emph{convolutional neural network}, CNN), aplica filtros locais e redução espacial antes das camadas de classificação. A motivação principal é verificar se o aproveitamento explícito da estrutura espacial melhora a generalização e como essa melhora se relaciona com a quantidade de parâmetros e o tempo de treinamento.
+
+As contribuições do experimento são: caracterização do MNIST; comparação de três arquiteturas MLP; implementação e avaliação de MLP e CNN sob configurações de treinamento equivalentes; análise das curvas de perda, matrizes de confusão e custo computacional. O código e os resultados estão disponíveis no repositório público \url{https://github.com/LuanDinizMR/projeto-visao-computacional-mnist}.
+
+\section{Dados e Protocolo Experimental}
+\subsection{Conjunto de dados e preparação}
+O MNIST contém 60.000 imagens originalmente destinadas a treinamento e outras 10.000 reservadas para teste. Cada amostra é uma imagem em tons de cinza de $28\times28$ pixels, associada a um rótulo entre 0 e 9. A Tabela~\ref{tab:distribuicao} apresenta as quantidades por classe no conjunto original de 60.000 exemplos. A Fig.~\ref{fig:exemplos} ilustra uma amostra de cada dígito e evidencia diferenças de formato e orientação da escrita.
+
+\begin{table}[!t]
+\caption{Quantidade de amostras por classe nas 60.000 imagens originais de treinamento do MNIST.}
+\label{tab:distribuicao}
+\centering
+\footnotesize
+\begin{tabular}{lrrrrr}
+\toprule
+Dígito & 0 & 1 & 2 & 3 & 4\\
+\midrule
+Amostras & 5.923 & 6.742 & 5.958 & 6.131 & 5.842\\
+\midrule
+Dígito & 5 & 6 & 7 & 8 & 9\\
+\midrule
+Amostras & 5.421 & 5.918 & 6.265 & 5.851 & 5.949\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{exemplos_mnist.png}
+\caption{Exemplos reais do MNIST, um por classe. A variação da caligrafia explica parte da dificuldade de distinguir dígitos de formas semelhantes.}
+\label{fig:exemplos}
+\end{figure}
+
+Para gerar as entradas, os pixels foram convertidos de $[0,255]$ para $[0,1]$ e normalizados por $x'=(x-\mu)/\sigma$, com $\mu=0{,}1307$ e $\sigma=0{,}3081$. O conjunto original de treinamento foi separado aleatoriamente, com semente 42 para a partição, em 48.000 imagens para otimização e 12.000 para validação (80\%/20\%). O teste preservou suas 10.000 imagens, não utilizadas no ajuste dos pesos ou na comparação de hiperparâmetros. As médias usadas na normalização foram calculadas nas 60.000 imagens antes da divisão; essa decisão é registrada como limitação metodológica na Seção~\ref{sec:limites}.
+
+A distribuição de rótulos não é perfeitamente uniforme: no conjunto original de treinamento, a classe 1 possui 6.742 imagens, enquanto a classe 5 tem 5.421. Mesmo com essas diferenças, todas as dez classes estão representadas em milhares de amostras. Por isso, além da acurácia global, foram adotadas medidas macro que preservam o mesmo peso para cada classe e ajudam a identificar se uma melhora agregada oculta dificuldades com algum dígito particular. A divisão em treino e validação utiliza índices aleatórios fixados por um gerador dedicado, o que mantém a partição constante entre as execuções dos modelos.
+
+\subsection{Treinamento e métricas}
+As duas arquiteturas principais utilizaram minibatches de 64 imagens, dez épocas, taxa de aprendizado $\eta=0{,}01$, otimizador SGD sem \emph{momentum} configurado e perda de entropia cruzada (\texttt{CrossEntropyLoss}). A execução ocorreu em CPU. Em cada época, calcularam-se as perdas médias de treino e validação. O arquivo de pesos de cada rede foi salvo sempre que a perda de validação atingiu um novo mínimo. O tempo total medido por \texttt{perf\_counter} inclui as dez épocas, suas validações e a gravação de \emph{checkpoints}; não inclui o carregamento inicial dos dados nem a exibição final de gráficos.
+
+A acurácia é a fração de previsões corretas. Para cada classe $c$, precisão e revocação são $P_c=TP_c/(TP_c+FP_c)$ e $R_c=TP_c/(TP_c+FN_c)$; o F1 da classe é $F1_c=2P_cR_c/(P_c+R_c)$. Precisão, revocação e F1 macro correspondem às médias aritméticas dessas medidas para as dez classes, atribuindo o mesmo peso a cada dígito. As matrizes de confusão registram rótulos verdadeiros nas linhas e predições nas colunas. Todas as métricas finais foram obtidas no conjunto de teste.
+
+Em cada minibatch de treinamento, o modelo calcula os logits, a entropia cruzada entre as saídas e os rótulos, os gradientes por retropropagação e uma atualização dos pesos pela regra básica do SGD,
+\begin{equation}
+ \theta_{t+1}=\theta_t-\eta\,\nabla_{\theta}\mathcal{L}_t.
+ \label{eq:sgd}
+\end{equation}
+Depois de cada época, a rede é colocada em modo de avaliação e a perda da validação é medida sem calcular gradientes. Esse procedimento separa o ajuste dos parâmetros do monitoramento do comportamento em exemplos não utilizados na atualização, permitindo escolher o checkpoint com menor perda de validação. O teste é realizado apenas após esse processo.
+
+\section{Arquiteturas e Motivações}
+\subsection{MLP com saída Softmax}
+Uma MLP é uma rede de alimentação direta composta de transformações afins e ativações não lineares. Sua entrada $28\times28$ é achatada em 784 elementos e processada por camadas lineares com ativação ReLU, $\operatorname{ReLU}(z)=\max(0,z)$. O classificador produz dez \emph{logits} $z_c$. A probabilidade da classe $c$ pode ser expressa por
+\begin{equation}
+ p(y=c\mid x)=\frac{e^{z_c}}{\sum_{j=0}^{9}e^{z_j}}.
+ \label{eq:softmax}
+\end{equation}
+O código mantém os logits na saída da rede porque a função \texttt{CrossEntropyLoss} integra a operação necessária de \emph{log-softmax} de forma numericamente estável. Para a MLP principal, a sequência é $784\rightarrow128\rightarrow64\rightarrow10$, com 109.386 parâmetros treináveis.
+
+A contagem de parâmetros da MLP principal também pode ser conferida camada por camada: a transformação $784\rightarrow128$ possui $784\cdot128+128=100.480$ parâmetros, $128\rightarrow64$ possui 8.256 e $64\rightarrow10$ possui 650, totalizando 109.386 pesos e vieses. Essa decomposição torna a medida de complexidade independente de qualquer estimativa pelo tamanho dos arquivos salvos.
+
+O achatamento preserva os valores, mas não fornece à arquitetura uma noção explícita de vizinhança na grade de pixels. Uma MLP pode aprender relações entre posições, porém não incorpora filtros locais nem compartilhamento espacial de pesos. Esse é o principal motivo para investigar uma CNN \cite{d2l2023}.
+
+\subsection{Exploração dos hiperparâmetros da MLP}
+Para examinar profundidade e largura, foram treinadas três MLPs durante cinco épocas, sob SGD com $\eta=0{,}01$ e mesma divisão dos dados. A comparação utilizou a menor perda de validação observada. A Tabela~\ref{tab:tuning} sintetiza os resultados reais do arquivo \texttt{comparacao\_arquiteturas.csv}.
+
+\begin{table}[!t]
+\caption{Exploração de arquiteturas MLP (cinco épocas).}
+\label{tab:tuning}
+\centering
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Rede & Ocultas & Parâmetros & Perda val. & Tempo (s)\\
+\midrule
+MLP-A & 64 & 50.890 & 0,2301 & 43,27\\
+MLP-B & 128--64 & 109.386 & 0,2316 & 40,59\\
+MLP-C & 256--128--64 & 242.762 & \textbf{0,2204} & 45,52\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A MLP-C apresentou a menor perda após cinco épocas, portanto foi a vencedora \emph{nesse critério}. Entretanto, a diferença frente à MLP-B foi de 0,0112 em perda absoluta, com aproximadamente 2,22 vezes mais parâmetros. A MLP-B foi mantida como modelo principal por representar uma configuração intermediária de complexidade, já empregada na comparação de dez épocas. Trata-se de uma escolha de compromisso entre simplicidade e perda, \emph{não} de uma afirmação de que ela minimiza a perda de validação. O estudo de cinco épocas é uma análise complementar; não serve para comparar diretamente suas perdas às dos modelos principais treinados por dez épocas.
+
+\subsection{CNN inspirada na LeNet}
+Na convolução, cada filtro calcula uma combinação ponderada de uma vizinhança local e produz um mapa de características. Em notação simplificada,
+\begin{equation}
+ y_{k,i,j}=b_k+\sum_c\sum_{u,v}w_{k,c,u,v}\,x_{c,i+u,j+v},
+ \label{eq:conv}
+\end{equation}
+onde $k$ indica o filtro, $c$ o canal de entrada e $(u,v)$ as posições do núcleo. O mesmo conjunto de pesos $w_{k,c,u,v}$ é reutilizado em todas as posições do mapa: esse \emph{compartilhamento de pesos} diminui o número de parâmetros e favorece a detecção de padrões locais, como bordas e curvas, em locais distintos. O \emph{max-pooling} $2\times2$ conserva o valor máximo de cada região, reduzindo as dimensões espaciais e a sensibilidade a pequenos deslocamentos \cite{lecun1998,d2l2023}.
+
+A CNN adotada é $\mathrm{Conv}(1,6,5\times5,p=2)$--ReLU--Pool$(2)$--$\mathrm{Conv}(6,16,5\times5)$--ReLU--Pool$(2)$--Flatten--Linear$(400,120)$--ReLU--Linear$(120,84)$--ReLU--Linear$(84,10)$. As dimensões evoluem de $1\times28\times28$ para $6\times28\times28$, $6\times14\times14$, $16\times10\times10$, $16\times5\times5$ e, após o achatamento, um vetor de 400 posições. A rede tem 61.706 parâmetros: 156 na primeira convolução, 2.416 na segunda e 48.120, 10.164 e 850 nas três camadas lineares, respectivamente. A maior parcela dos parâmetros continua concentrada na primeira camada totalmente conectada. A escolha busca explorar a organização espacial da imagem com uma arquitetura pequena, viável para treinamento em CPU.
+
+Embora filtros convolucionais sejam compartilhados ao longo das posições espaciais, o processamento de cada imagem exige aplicar esses filtros em muitas regiões. Assim, a CNN pode ter menos parâmetros e, simultaneamente, demandar mais operações aritméticas e maior tempo de treinamento do que uma MLP de porte semelhante.
+
+\section{Resultados e Discussão}
+\subsection{Curvas de perda e generalização}
+A Fig.~\ref{fig:curvas} apresenta os gráficos produzidos em \texttt{results/} pelo código de treinamento. Em ambas as redes, as perdas de treino e validação diminuem ao longo das dez épocas, sem reversão persistente da curva de validação; esse comportamento não sugere sobreajuste evidente no intervalo observado. A CNN converge para perdas visivelmente menores, especialmente após as primeiras épocas. As curvas, contudo, mostram entropia cruzada, não acurácia: a superioridade em classificação precisa ser verificada também no teste.
+
+No começo do treinamento, a curva azul da CNN parte de um valor mais alto que a da MLP; isso não significa pior resultado final, pois os modelos têm inicializações e arquiteturas distintas. Nas épocas seguintes, as curvas da CNN caem rapidamente, ao passo que a MLP reduz sua perda de maneira mais gradual. Nas duas redes, a curva laranja acompanha a tendência da azul e permanece próxima dela ao final do período. A distância entre as curvas serve como indicação descritiva de generalização; ela não substitui o monitoramento da acurácia no teste nem um estudo com várias execuções independentes.
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\linewidth]{perda_mlp.png}\\[-1mm]
+\footnotesize (a) MLP
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\linewidth]{perda_cnn.png}\\[-1mm]
+\footnotesize (b) CNN
+\end{minipage}
+\caption{Perda \emph{cross-entropy} de treinamento (azul) e validação (laranja), por época. Ambas as redes aprendem; a CNN apresenta queda mais acentuada e menor perda final. Figuras originais do repositório do projeto.}
+\label{fig:curvas}
+\end{figure*}
+
+\subsection{Desempenho no conjunto de teste}
+A Tabela~\ref{tab:desempenho} compara as redes avaliadas sobre as mesmas 10.000 imagens de teste, utilizando os \emph{checkpoints} selecionados pela menor perda de validação. As métricas foram recalculadas a partir dos arquivos CSV das respectivas matrizes de confusão, para manter a análise consistente com os artefatos armazenados no repositório.
+
+\begin{table}[!t]
+\caption{Comparação das arquiteturas no conjunto de teste e custo da execução em CPU.}
+\label{tab:desempenho}
+\centering
+\footnotesize
+\begin{tabular}{lrr}
+\toprule
+Métrica & MLP-B & CNN\\
+\midrule
+Acurácia (\%) & 95,90 & \textbf{98,34}\\
+Precisão macro (\%) & 95,88 & \textbf{98,33}\\
+Revocação macro (\%) & 95,86 & \textbf{98,33}\\
+F1 macro (\%) & 95,86 & \textbf{98,32}\\
+Acertos / 10.000 & 9.590 & \textbf{9.834}\\
+Erros / 10.000 & 410 & \textbf{166}\\
+Parâmetros & 109.386 & \textbf{61.706}\\
+Tempo total (s) & \textbf{79,91} & 113,77\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A CNN obteve 2,44 pontos percentuais adicionais de acurácia, com 244 erros a menos (redução relativa de 59,5\%). Embora use aproximadamente 43,6\% menos parâmetros, seu tempo foi 33,86 s maior, ou cerca de 42,4\% acima do tempo da MLP. Essa diferença evidencia que o número de parâmetros não determina isoladamente o custo de execução: convoluções exigem múltiplas operações sobre mapas espaciais e sua eficiência também depende da implementação e do hardware.
+
+\subsection{Matrizes de confusão e análise de erros}
+A Fig.~\ref{fig:matrizes} contém as matrizes de confusão reais; em cada uma, a diagonal concentra os acertos, enquanto células fora da diagonal indicam classificações erradas. A diagonal mais intensa na CNN é compatível com o aumento de acurácia observado na Tabela~\ref{tab:desempenho}.
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth]{matriz_mlp.png}\\[-1mm]
+\footnotesize (a) MLP
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth]{matriz_cnn.png}\\[-1mm]
+\footnotesize (b) CNN
+\end{minipage}
+\caption{Matrizes de confusão nas 10.000 imagens de teste: linhas representam a classe verdadeira e colunas, a classe prevista. Os valores diagonais são acertos; as demais células evidenciam quais escritas geraram confusão. Figuras originais do repositório.}
+\label{fig:matrizes}
+\end{figure*}
+
+Na MLP, o par mais confundido foi 4--9 (39 casos somando as duas direções: 16 quatro classificados como nove e 23 nove classificados como quatro). Em seguida aparecem 3--8 (27), 2--7 (23) e 3--5 (22). Na CNN, os pares mais frequentes foram 5--6 (13), 4--9 (12), 3--5 (11) e 0--8 (10). A redução de 39 para 12 confusões entre 4 e 9 é particularmente ilustrativa.
+
+Uma segunda leitura da matriz consiste em somar, para cada linha, os erros fora da diagonal. Esse procedimento evita interpretar contagens absolutas sem considerar quantas imagens de cada classe foram avaliadas. A Tabela~\ref{tab:errosclasse} detalha os erros por dígito nos dois classificadores, calculados diretamente dos arquivos \texttt{matriz\_mlp.csv} e \texttt{matriz\_cnn.csv}.
+
+\begin{table}[!t]
+\caption{Erros por classe verdadeira nas matrizes de confusão do conjunto de teste.}
+\label{tab:errosclasse}
+\centering
+\footnotesize
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Dígito & 0&1&2&3&4&5&6&7&8&9\\
+\midrule
+MLP &14&20&43&49&33&54&30&43&54&70\\
+CNN &14&4&13&19&15&5&20&13&32&31\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Os maiores números de erros da MLP ocorreram com 9 (70), 5 e 8 (54 cada). Na CNN, as classes com mais erros foram 8 (32) e 9 (31). O dígito 5 apresentou redução de 54 para apenas cinco erros, embora a CNN ainda confunda ocasionalmente os dígitos 5 e 6. Para o dígito 0, as duas redes registraram 14 erros, mostrando que a melhora não foi uniforme em todas as classes. Esses resultados são compatíveis com a hipótese de que os filtros aprendidos pela CNN preservam sinais de formato que o achatamento da MLP não modela explicitamente.
+
+A Fig.~\ref{fig:errosclasse} apresenta esses totais em barras agrupadas, derivadas das matrizes originais. Ela evidencia que a redução de erros não é homogênea: enquanto as classes 3, 5 e 9 melhoram claramente, a classe 0 não apresenta mudança no número absoluto de classificações erradas. A visualização por classe complementa a acurácia global e ajuda a evitar uma conclusão excessivamente genérica de que a CNN supera a MLP da mesma forma para todos os dígitos.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{erros_por_digito.png}
+\caption{Erros absolutos por dígito verdadeiro, obtidos das matrizes de confusão dos dois modelos. Gráfico derivado dos arquivos CSV do repositório, sem novos experimentos. A CNN reduz sobretudo as falhas nos dígitos 5 e 9; no dígito 0, os totais são iguais.}
+\label{fig:errosclasse}
+\end{figure*}
+
+Esses erros podem ser associados, como hipótese visual, a traços que fecham o topo de um 4 e o aproximam de um 9, ou a curvas e aberturas semelhantes entre 3, 5 e 8. As matrizes mostram \emph{quais} pares são confundidos, mas não comprovam, por si só, a causa de cada erro; uma investigação causal exigiria inspecionar as imagens incorretamente classificadas. A vantagem da CNN é consistente com sua capacidade de preservar padrões locais antes do classificador final.
+
+A leitura de cada par também deve considerar a direção da confusão. No par 5--6, por exemplo, a CNN registrou um exemplo de 5 previsto como 6, mas 12 exemplos de 6 previstos como 5. Assim, o total simétrico de 13 resume os dois sentidos, mas esconde que o erro é predominantemente de um deles. Esse tipo de análise pode orientar a inspeção posterior de imagens específicas, especialmente aquelas com traços pouco nítidos ou parcialmente fechados.
+
+\section{Limitações e Reprodutibilidade}\label{sec:limites}
+Os números correspondem a uma execução registrada por arquitetura principal, sem intervalos de confiança ou repetições com diferentes sementes. Portanto, diferenças relativamente pequenas entre configurações MLP não devem ser interpretadas como evidência estatística de superioridade. Uma avaliação com várias sementes, acompanhada de média e desvio padrão, permitiria separar melhor os efeitos da arquitetura das flutuações de inicialização, ordem dos minibatches e otimização. A semente 42 foi usada na divisão do MNIST e no experimento complementar de arquiteturas, mas o treinamento principal não fixa integralmente todas as fontes de aleatoriedade. Além disso, as estatísticas de normalização foram calculadas no conjunto original de 60.000 imagens antes da separação de validação; em um protocolo mais estrito, elas seriam estimadas apenas nos 48.000 exemplos de treino. Isso não envolve o conjunto de teste, mas permite que a validação influencie levemente o pré-processamento.
+
+A comparação de tempo refere-se especificamente ao ambiente de CPU utilizado, com o cronômetro envolvendo treinamento, validação e \emph{checkpoints}; não deve ser generalizada para GPUs ou outros equipamentos. Os três testes de hiperparâmetros da MLP utilizam apenas cinco épocas, e a MLP-C, embora melhor nesse ensaio curto, não recebeu avaliação final comparável de dez épocas. O experimento cobre a classificação MNIST; a menção introdutória a texturas no enunciado original não foi acompanhada de um protocolo específico e não constitui um resultado deste trabalho.
+
+A escolha dos modelos e a avaliação devem ser interpretadas de acordo com a finalidade do conjunto de teste. O experimento curto com três MLPs analisou exclusivamente perda de validação; não seria adequado escolher uma arquitetura observando repetidamente sua acurácia de teste. A comparação final ficou restrita à MLP-B e à CNN previamente definidas. Um trabalho mais abrangente poderia definir antecipadamente um orçamento de busca e comparar a MLP-C, escolhida pela menor perda no experimento curto, após o mesmo número de épocas e sob as mesmas condições da CNN.
+
+O repositório inclui os códigos de preparação, treinamento, avaliação e exploração de hiperparâmetros, os pesos dos modelos, os gráficos e as matrizes de confusão. A implementação utiliza PyTorch/torchvision \cite{paszke2019} e bibliotecas Python para métricas e visualização. No \texttt{main.py}, os argumentos \texttt{--modelo} (\texttt{mlp} ou \texttt{cnn}) e \texttt{--modo} (\texttt{treinar} ou \texttt{avaliar}) controlam as execuções. O módulo \texttt{src.tuning} implementa o experimento de hiperparâmetros.
+
+\balance
+\section{Conclusão}
+O experimento demonstrou que, para o MNIST e nas condições avaliadas, a CNN inspirada na LeNet obteve melhor desempenho preditivo que a MLP-B: 98,34\% contra 95,90\% de acurácia, com menos parâmetros, porém maior tempo total em CPU. As curvas de perda sugerem aprendizado estável em ambas as redes, e as matrizes de confusão mostram redução das classificações incorretas, especialmente entre dígitos visualmente parecidos. A variação de profundidade e largura das MLPs evidenciou o compromisso entre número de parâmetros e perda de validação. Como continuidade, são indicados ensaios com múltiplas sementes, seleção mais abrangente de hiperparâmetros e análise individual de exemplos mal classificados.
+
+\begin{thebibliography}{4}
+\bibitem{lecun1998} Y. LeCun, L. Bottou, Y. Bengio e P. Haffner, ``Gradient-based learning applied to document recognition,'' \emph{Proceedings of the IEEE}, vol. 86, n. 11, pp. 2278--2324, 1998, doi: 10.1109/5.726791.
+\bibitem{d2l2023} A. Zhang, Z. C. Lipton, M. Li e A. J. Smola, \emph{Dive into Deep Learning}. Cambridge University Press, 2023. [Online]. Disponível: \url{https://d2l.ai/}.
+\bibitem{paszke2019} A. Paszke \emph{et al.}, ``PyTorch: An imperative style, high-performance deep learning library,'' em \emph{Advances in Neural Information Processing Systems}, vol. 32, 2019.
+\end{thebibliography}
+\end{document}
